@@ -1,0 +1,9 @@
+.env
+deployment/artifacts/
+server/target/
+server/data/
+web/node_modules/
+web/dist/
+web/.angular/
+*.log
+.DS_Store

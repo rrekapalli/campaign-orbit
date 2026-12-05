@@ -1,0 +1,46 @@
+spring:
+  application:
+    name: campaign-orbit
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:campaign-orbit}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate.jdbc.time_zone: UTC
+  flyway:
+    enabled: true
+  servlet:
+    multipart:
+      max-file-size: 2MB
+      max-request-size: 2MB
+
+server:
+  port: ${SERVER_PORT:8080}
+  forward-headers-strategy: framework
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+campaign:
+  public-base-url: ${PUBLIC_BASE_URL:http://localhost:8080}
+  auth-base: ${AUTH_BASE:https://recfile-apps-auth.azurewebsites.net}
+  auth-audience: campaignorbit
+  admin-email: ${ADMIN_EMAIL:}
+  admin-password: ${ADMIN_PASSWORD:}
+  admin-name: ${ADMIN_NAME:Admin}
+  time-zone: ${COMPANY_TIME_ZONE:Asia/Kolkata}
+  currency: ${COMPANY_CURRENCY:INR}
+  company-name: ${COMPANY_NAME:Campaign Orbit}
+  logo-dir: ${LOGO_DIR:./data/logos}
+  cors-origins: ${CORS_ORIGINS:http://localhost:4200,http://localhost:4202}

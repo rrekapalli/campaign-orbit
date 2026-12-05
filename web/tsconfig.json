@@ -1,0 +1,42 @@
+/* To learn more about Typescript configuration file: https://www.typescriptlang.org/docs/handbook/tsconfig-json.html. */
+/* To learn more about Angular compiler options: https://angular.dev/reference/configs/angular-compiler-options. */
+{
+  "compileOnSave": false,
+  "compilerOptions": {
+    "noImplicitOverride": true,
+    "noPropertyAccessFromIndexSignature": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "strict": false,
+    "noImplicitAny": false,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "experimentalDecorators": true,
+    "importHelpers": true,
+    "target": "ES2022",
+    "module": "preserve",
+    "ignoreDeprecations": "6.0",
+    "baseUrl": ".",
+    "paths": {
+      "@rrchlabs/mt-data-grid": ["../../rrchlabs-ui-libs/packages/mt-data-grid/src/public-api.ts"],
+      "@rrchlabs/mt-data-grid/icons": ["../../rrchlabs-ui-libs/packages/mt-data-grid/src/icons/index.ts"],
+      "@rrchlabs/d3-dashboards": ["../../rrchlabs-ui-libs/packages/d3-dashboards/src/public-api.ts"],
+      "@rrchlabs/d3-tile": ["../../rrchlabs-ui-libs/packages/d3-dashboards/src/widgets/tile/tile.component.ts"],
+      "@rrchlabs/d3-chart": ["../../rrchlabs-ui-libs/packages/d3-dashboards/src/widgets/d3-chart/d3-chart.component.ts"]
+    }
+  },
+  "angularCompilerOptions": {
+    "enableI18nLegacyMessageIdFormat": false,
+    "strictInjectionParameters": true,
+    "strictInputAccessModifiers": true
+  },
+  "files": [],
+  "references": [
+    {
+      "path": "./tsconfig.app.json"
+    },
+    {
+      "path": "./projects/campaign-orbit-mobile/tsconfig.app.json"
+    }
+  ]
+}
