@@ -8,6 +8,7 @@ interface LeadRow { id: string; name: string; phone: string; email: string; stat
   selector: 'app-leads',
   imports: [MtDataGridComponent],
   template: `
+    @if (error()) { <p class="page-error">{{ error() }}</p> }
     <mt-data-grid [rows]="rows()" [columns]="columns" [rowId]="rowId" emptyText="No leads yet" />
   `,
   styles: `mt-data-grid { display: block; height: 70vh; background: #fff; border: 1px solid #d7dee7; border-radius: 12px; }`,
@@ -15,6 +16,7 @@ interface LeadRow { id: string; name: string; phone: string; email: string; stat
 export class LeadsComponent implements OnInit {
   private readonly session = inject(SessionService);
   readonly rows = signal<LeadRow[]>([]);
+  readonly error = signal('');
   readonly rowId = (row: LeadRow) => row.id;
   readonly columns: MtColDef<LeadRow>[] = [
     { field: 'name', header: 'Name', flex: 1 },
@@ -25,8 +27,11 @@ export class LeadsComponent implements OnInit {
   ];
 
   async ngOnInit(): Promise<void> {
-    const response = await this.session.api('/api/v1/leads?size=100');
-    const body = await response.json();
-    this.rows.set(body.items ?? []);
+    try {
+      const body = await this.session.read<{ items?: LeadRow[] }>('/api/v1/leads?size=100');
+      this.rows.set(body.items ?? []);
+    } catch (err) {
+      this.error.set(err instanceof Error ? err.message : 'Leads could not be loaded.');
+    }
   }
 }

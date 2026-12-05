@@ -60,8 +60,15 @@ export class CampaignDetailComponent implements OnInit {
   async ngOnInit(): Promise<void> {
     const id = this.route.snapshot.paramMap.get('id');
     if (!id || id === 'new') return;
-    const response = await this.session.api('/api/v1/campaigns/' + id);
-    const body = await response.json();
+    try {
+      const body = await this.session.read<any>('/api/v1/campaigns/' + id);
+      this.apply(body);
+    } catch (err) {
+      this.error.set(err instanceof Error ? err.message : 'That campaign could not be loaded.');
+    }
+  }
+
+  private apply(body: any): void {
     this.detail.set(body);
     this.code = body.code;
     this.title = body.title;
@@ -82,27 +89,27 @@ export class CampaignDetailComponent implements OnInit {
     };
     const id = this.route.snapshot.paramMap.get('id');
     const creating = !id || id === 'new';
-    const response = await this.session.api(creating ? '/api/v1/campaigns' : '/api/v1/campaigns/' + id, {
-      method: creating ? 'POST' : 'PATCH',
-      body: JSON.stringify(payload),
-    });
-    const body = await response.json();
-    if (!response.ok) {
-      this.error.set(body.message ?? 'Could not save.');
-      return;
+    try {
+      const body = await this.session.read<any>(creating ? '/api/v1/campaigns' : '/api/v1/campaigns/' + id, {
+        method: creating ? 'POST' : 'PATCH',
+        body: JSON.stringify(payload),
+      });
+      await this.router.navigateByUrl('/campaigns/' + body.id);
+      this.apply(body);
+    } catch (err) {
+      this.error.set(err instanceof Error ? err.message : 'Could not save.');
     }
-    await this.router.navigateByUrl('/campaigns/' + body.id);
-    this.detail.set(body);
   }
 
   async status(next: string): Promise<void> {
     const id = this.detail()?.id;
-    const response = await this.session.api('/api/v1/campaigns/' + id + '/status', {
-      method: 'POST',
-      body: JSON.stringify({ status: next }),
-    });
-    const body = await response.json();
-    if (!response.ok) this.error.set(body.message ?? 'Status was not changed.');
-    else this.detail.set(body);
+    try {
+      this.detail.set(await this.session.read('/api/v1/campaigns/' + id + '/status', {
+        method: 'POST',
+        body: JSON.stringify({ status: next }),
+      }));
+    } catch (err) {
+      this.error.set(err instanceof Error ? err.message : 'Status was not changed.');
+    }
   }
 }

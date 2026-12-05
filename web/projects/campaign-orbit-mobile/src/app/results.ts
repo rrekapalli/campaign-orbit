@@ -5,6 +5,7 @@ import { SessionService } from '../../../../src/app/core/session';
   selector: 'app-results',
   template: `
     <h1>Results</h1>
+    @if (error()) { <p class="page-error">{{ error() }}</p> }
     <p>Source is the link captured on the lead.</p>
     <article><span>Visits</span><strong>{{ visits() }}</strong></article>
     <article><span>Leads</span><strong>{{ leads() }}</strong></article>
@@ -17,11 +18,16 @@ export class ResultsComponent implements OnInit {
   readonly visits = signal(0);
   readonly leads = signal(0);
   readonly won = signal('0');
+  readonly error = signal('');
+
   async ngOnInit(): Promise<void> {
-    const response = await this.session.api('/api/v1/dashboard');
-    const body = await response.json();
-    this.visits.set(body.mine?.visits ?? 0);
-    this.leads.set(body.mine?.leads ?? 0);
-    this.won.set(String(body.mine?.wonAmount ?? 0));
+    try {
+      const body = await this.session.read<{ mine?: { visits?: number; leads?: number; wonAmount?: number } }>('/api/v1/dashboard');
+      this.visits.set(body.mine?.visits ?? 0);
+      this.leads.set(body.mine?.leads ?? 0);
+      this.won.set(String(body.mine?.wonAmount ?? 0));
+    } catch (err) {
+      this.error.set(err instanceof Error ? err.message : 'Results could not be loaded.');
+    }
   }
 }

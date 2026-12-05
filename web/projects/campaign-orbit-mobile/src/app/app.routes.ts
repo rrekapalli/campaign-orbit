@@ -2,9 +2,11 @@ import { inject } from '@angular/core';
 import { CanActivateFn, Router, Routes } from '@angular/router';
 import { SessionService } from '../../../../src/app/core/session';
 
-const auth: CanActivateFn = () => {
+const auth: CanActivateFn = async () => {
   const session = inject(SessionService);
-  return session.signedIn() ? true : inject(Router).createUrlTree(['/login']);
+  const router = inject(Router);
+  if (!session.signedIn()) return router.createUrlTree(['/login']);
+  return (await session.ensureUser()) ? true : router.createUrlTree(['/login']);
 };
 
 export const routes: Routes = [

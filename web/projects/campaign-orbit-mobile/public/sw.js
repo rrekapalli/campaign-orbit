@@ -4,10 +4,3 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(self.clients.claim());
 });
-self.addEventListener('fetch', (event) => {
-  const path = new URL(event.request.url).pathname;
-  if (path.startsWith('/api') || path.startsWith('/t/') || path.startsWith('/p/')) {
-    return;
-  }
-  event.respondWith(fetch(event.request));
-});

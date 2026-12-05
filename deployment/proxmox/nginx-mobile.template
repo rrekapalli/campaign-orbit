@@ -13,6 +13,7 @@ server {
     location /v1/ {
         proxy_pass {{API_BASE}}/v1/;
         proxy_set_header Host {{API_HOST}};
+        proxy_set_header Authorization $http_authorization;
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_ssl_server_name on;
     }
@@ -20,6 +21,7 @@ server {
     location /api/ {
         proxy_pass {{API_BASE}}/api/;
         proxy_set_header Host {{API_HOST}};
+        proxy_set_header Authorization $http_authorization;
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_ssl_server_name on;
     }
@@ -37,6 +39,7 @@ server {
     }
 
     location / {
+        add_header Cache-Control "no-cache";
         try_files $uri $uri/ /index.html;
     }
 }

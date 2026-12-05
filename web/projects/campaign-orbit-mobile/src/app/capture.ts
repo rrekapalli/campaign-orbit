@@ -7,6 +7,7 @@ import { SessionService } from '../../../../src/app/core/session';
   imports: [FormsModule],
   template: `
     <h1>Lead</h1>
+    @if (error()) { <p class="page-error">{{ error() }}</p> }
     <form (ngSubmit)="save()">
       <label>Campaign
         <select [(ngModel)]="campaignId" name="campaignId" required>
@@ -27,6 +28,7 @@ export class CaptureComponent implements OnInit {
   private readonly session = inject(SessionService);
   readonly campaigns = signal<Array<{ id: string; code: string }>>([]);
   readonly message = signal('');
+  readonly error = signal('');
   campaignId = '';
   name = '';
   phone = '';
@@ -34,26 +36,31 @@ export class CaptureComponent implements OnInit {
   note = '';
 
   async ngOnInit(): Promise<void> {
-    const response = await this.session.api('/api/v1/campaigns?status=ACTIVE&size=50');
-    const body = await response.json();
-    this.campaigns.set(body.items ?? []);
-    this.campaignId = this.campaigns()[0]?.id ?? '';
+    try {
+      const body = await this.session.read<{ items?: Array<{ id: string; code: string }> }>('/api/v1/campaigns?status=ACTIVE&size=50');
+      this.campaigns.set(body.items ?? []);
+      this.campaignId = this.campaigns()[0]?.id ?? '';
+    } catch (err) {
+      this.error.set(err instanceof Error ? err.message : 'Campaigns could not be loaded.');
+    }
   }
 
   async save(): Promise<void> {
-    const response = await this.session.api('/api/v1/leads', {
-      method: 'POST',
-      body: JSON.stringify({
-        campaignId: this.campaignId, name: this.name, phone: this.phone, email: this.email, note: this.note,
-      }),
-    });
-    const body = await response.json();
-    this.message.set(response.ok ? 'Lead saved.' : (body.message ?? 'Could not save the lead.'));
-    if (response.ok) {
+    this.message.set('');
+    try {
+      await this.session.read('/api/v1/leads', {
+        method: 'POST',
+        body: JSON.stringify({
+          campaignId: this.campaignId, name: this.name, phone: this.phone, email: this.email, note: this.note,
+        }),
+      });
+      this.message.set('Lead saved.');
       this.name = '';
       this.phone = '';
       this.email = '';
       this.note = '';
+    } catch (err) {
+      this.message.set(err instanceof Error ? err.message : 'Could not save the lead.');
     }
   }
 }

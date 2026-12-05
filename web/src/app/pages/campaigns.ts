@@ -13,6 +13,7 @@ interface CampaignRow { id: string; code: string; title: string; status: string;
     <div class="bar">
       <a routerLink="/campaigns/new">New campaign</a>
     </div>
+    @if (error()) { <p class="page-error">{{ error() }}</p> }
     <mt-data-grid [rows]="rows()" [columns]="columns" [rowId]="rowId" emptyText="No campaigns yet" />
   `,
   styles: `
@@ -24,6 +25,7 @@ interface CampaignRow { id: string; code: string; title: string; status: string;
 export class CampaignsComponent implements OnInit {
   private readonly session = inject(SessionService);
   readonly rows = signal<CampaignRow[]>([]);
+  readonly error = signal('');
   readonly rowId = (row: CampaignRow) => row.id;
   readonly columns: MtColDef<CampaignRow>[] = [
     { field: 'code', header: 'Code', width: 120 },
@@ -35,8 +37,11 @@ export class CampaignsComponent implements OnInit {
   ];
 
   async ngOnInit(): Promise<void> {
-    const response = await this.session.api('/api/v1/campaigns?size=100');
-    const body = await response.json();
-    this.rows.set(body.items ?? []);
+    try {
+      const body = await this.session.read<{ items?: CampaignRow[] }>('/api/v1/campaigns?size=100');
+      this.rows.set(body.items ?? []);
+    } catch (err) {
+      this.error.set(err instanceof Error ? err.message : 'Campaigns could not be loaded.');
+    }
   }
 }

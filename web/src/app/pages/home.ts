@@ -8,6 +8,7 @@ import { SessionService } from '../core/session';
   imports: [TileComponent, D3ChartComponent],
   template: `
     <p class="note">Source is the link captured on the lead.</p>
+    @if (error()) { <p class="page-error">{{ error() }}</p> }
     <div class="tiles">
       @for (tile of tiles(); track tile['description']) {
         <vis-tile [widget]="asWidget(tile)" />
@@ -26,6 +27,7 @@ import { SessionService } from '../core/session';
 export class HomeComponent implements OnInit {
   private readonly session = inject(SessionService);
   readonly tiles = signal<Array<Record<string, string>>>([]);
+  readonly error = signal('');
   readonly tileWidget = { id: 'tile', x: 0, y: 0, cols: 2, rows: 2, position: { x: 0, y: 0, cols: 2, rows: 2 }, config: { options: {} } };
   asWidget(options: Record<string, string>) {
     return { ...this.tileWidget, config: { options } };
@@ -41,23 +43,31 @@ export class HomeComponent implements OnInit {
   };
 
   async ngOnInit(): Promise<void> {
-    const response = await this.session.api('/api/v1/dashboard');
-    const body = await response.json();
-    if (body.scope === 'mine') {
+    try {
+      await this.load();
+    } catch (err) {
+      this.error.set(err instanceof Error ? err.message : 'The dashboard could not be loaded.');
+    }
+  }
+
+  private async load(): Promise<void> {
+    const body = await this.session.read<Record<string, unknown>>('/api/v1/dashboard');
+    if (body['scope'] === 'mine') {
+      const mine = (body['mine'] ?? {}) as Record<string, unknown>;
       this.tiles.set([
-        tile(String(body.mine.leads ?? 0), 'My leads', '#1f4b99'),
-        tile(String(body.mine.wonAmount ?? 0), 'My won amount', '#0f7b4c'),
-        tile(String(body.mine.visits ?? 0), 'My visits', '#8a5a00'),
+        tile(String(mine['leads'] ?? 0), 'My leads', '#1f4b99'),
+        tile(String(mine['wonAmount'] ?? 0), 'My won amount', '#0f7b4c'),
+        tile(String(mine['visits'] ?? 0), 'My visits', '#8a5a00'),
       ]);
       return;
     }
     this.tiles.set([
-      tile(String(body.leads ?? 0), 'Leads', '#1f4b99'),
-      tile(String(body.wonAmount ?? 0), 'Won amount', '#0f7b4c'),
-      tile(String(body.spend ?? 0), 'Spend', '#8a5a00'),
-      tile(String(body.won ?? 0), 'Won leads', '#243044'),
+      tile(String(body['leads'] ?? 0), 'Leads', '#1f4b99'),
+      tile(String(body['wonAmount'] ?? 0), 'Won amount', '#0f7b4c'),
+      tile(String(body['spend'] ?? 0), 'Spend', '#8a5a00'),
+      tile(String(body['won'] ?? 0), 'Won leads', '#243044'),
     ]);
-    const rows = (body.byCampaign ?? []) as Array<{ title: string; won_amount: number }>;
+    const rows = (body['byCampaign'] ?? []) as Array<{ title: string; won_amount: number }>;
     this.chart = {
       ...this.chart,
       config: {

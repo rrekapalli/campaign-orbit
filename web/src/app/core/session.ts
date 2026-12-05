@@ -17,11 +17,7 @@ export class SessionService {
   readonly user = signal<SessionUser | null>(null);
   private token = sessionStorage.getItem('co_token') ?? '';
 
-  constructor() {
-    if (this.token) {
-      void this.refreshMe();
-    }
-  }
+  private loaded = false;
 
   signedIn(): boolean {
     return !!this.token;
@@ -39,7 +35,10 @@ export class SessionService {
     const body = await response.json();
     this.token = body.token;
     sessionStorage.setItem('co_token', this.token);
-    this.user.set(body.user);
+    this.loaded = false;
+    if (!(await this.ensureUser())) {
+      throw new Error('Sign-in could not be confirmed.');
+    }
   }
 
   async startProvider(provider: 'google' | 'microsoft'): Promise<void> {
@@ -112,15 +111,72 @@ export class SessionService {
     this.token = session.access_token;
     sessionStorage.setItem('co_token', this.token);
     sessionStorage.setItem('co_refresh', session.refresh_token);
-    await this.refreshMe();
+    this.loaded = false;
+    if (!(await this.ensureUser())) {
+      throw new Error('Sign-in could not be confirmed.');
+    }
   }
 
-  async refreshMe(): Promise<void> {
+  async ensureUser(): Promise<boolean> {
+    if (!this.token) return false;
+    if (this.loaded && this.user()?.id) return true;
     const response = await this.api('/api/v1/auth/me');
-    this.user.set(await response.json());
+    if (!response.ok) {
+      this.clear();
+      return false;
+    }
+    const body = await response.json();
+    if (!body?.id) {
+      this.clear();
+      return false;
+    }
+    this.user.set(body);
+    this.loaded = true;
+    return true;
+  }
+
+  async read<T>(path: string, init: RequestInit = {}): Promise<T> {
+    const response = await this.api(path, init);
+    const text = await response.text();
+    let body: { message?: string; error?: string } | null = null;
+    if (text) {
+      try {
+        body = JSON.parse(text);
+      } catch {
+        body = null;
+      }
+    }
+    if (!response.ok) {
+      throw new Error(body?.message || body?.error || 'The request failed.');
+    }
+    return body as T;
   }
 
   async api(path: string, init: RequestInit = {}): Promise<Response> {
+    if (jwtNeedsRefresh(this.token)) {
+      await this.refreshAccess();
+    }
+    let response = await this.send(path, init);
+    if ((response.status === 401 || await anonymousForbidden(response)) && await this.refreshAccess()) {
+      response = await this.send(path, init);
+    }
+    if (response.status === 401 || await anonymousForbidden(response)) {
+      this.clear();
+      if (!location.pathname.startsWith('/login') && !location.pathname.startsWith('/auth/')) {
+        location.assign('/login');
+      }
+    }
+    return response;
+  }
+
+  async logout(): Promise<void> {
+    await this.api('/api/v1/auth/logout', { method: 'POST' });
+    this.clear();
+  }
+
+  private refreshInFlight: Promise<boolean> | null = null;
+
+  private send(path: string, init: RequestInit): Promise<Response> {
     const headers = new Headers(init.headers);
     if (this.token) {
       headers.set('Authorization', `Bearer ${this.token}`);
@@ -128,21 +184,70 @@ export class SessionService {
     if (init.body && !headers.has('Content-Type')) {
       headers.set('Content-Type', 'application/json');
     }
-    const response = await fetch(path, { ...init, headers });
-    if (response.status === 401) {
-      this.token = '';
-      sessionStorage.removeItem('co_token');
-      this.user.set(null);
-    }
-    return response;
+    return fetch(path, { ...init, headers });
   }
 
-  async logout(): Promise<void> {
-    await this.api('/api/v1/auth/logout', { method: 'POST' });
+  private refreshAccess(): Promise<boolean> {
+    const refresh = sessionStorage.getItem('co_refresh');
+    if (!refresh) return Promise.resolve(false);
+    if (!this.refreshInFlight) {
+      this.refreshInFlight = this.exchangeRefresh(refresh).finally(() => {
+        this.refreshInFlight = null;
+      });
+    }
+    return this.refreshInFlight;
+  }
+
+  private async exchangeRefresh(refresh: string): Promise<boolean> {
+    const response = await fetch(`${orbitEnv.authBase}/v1/session/refresh`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ app: 'campaignorbit', refresh_token: refresh }),
+    });
+    if (!response.ok) {
+      sessionStorage.removeItem('co_refresh');
+      return false;
+    }
+    const body = await response.json();
+    if (!body?.access_token) return false;
+    this.token = body.access_token;
+    sessionStorage.setItem('co_token', this.token);
+    if (body.refresh_token) sessionStorage.setItem('co_refresh', body.refresh_token);
+    this.loaded = false;
+    return true;
+  }
+
+  private clear(): void {
     this.token = '';
+    this.loaded = false;
     sessionStorage.removeItem('co_token');
+    sessionStorage.removeItem('co_refresh');
     this.user.set(null);
   }
+}
+
+function jwtNeedsRefresh(token: string): boolean {
+  const exp = jwtExpiry(token);
+  return exp != null && exp * 1000 - Date.now() < 60_000;
+}
+
+function jwtExpiry(token: string): number | null {
+  const parts = token.split('.');
+  if (parts.length !== 3) return null;
+  try {
+    let payload = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    while (payload.length % 4) payload += '=';
+    const json = JSON.parse(atob(payload));
+    return typeof json.exp === 'number' ? json.exp : null;
+  } catch {
+    return null;
+  }
+}
+
+async function anonymousForbidden(response: Response): Promise<boolean> {
+  if (response.status !== 403) return false;
+  const text = await response.clone().text();
+  return text.includes('"error":"Forbidden"') && !text.includes('"code"');
 }
 
 function random(bytes: number): string {

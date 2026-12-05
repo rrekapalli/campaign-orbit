@@ -4,6 +4,7 @@ import { SessionService } from '../core/session';
 @Component({
   selector: 'app-notes',
   template: `
+    @if (error()) { <p class="page-error">{{ error() }}</p> }
     <ul>
       @for (note of notes(); track note.id) {
         <li>{{ note.title }}</li>
@@ -14,8 +15,13 @@ import { SessionService } from '../core/session';
 export class NotesComponent implements OnInit {
   private readonly session = inject(SessionService);
   readonly notes = signal<Array<{ id: string; title: string }>>([]);
+  readonly error = signal('');
   async ngOnInit(): Promise<void> {
-    const response = await this.session.api('/api/v1/notifications');
-    this.notes.set(await response.json());
+    try {
+      const body = await this.session.read<unknown>('/api/v1/notifications');
+      this.notes.set(Array.isArray(body) ? body : []);
+    } catch (err) {
+      this.error.set(err instanceof Error ? err.message : 'Alerts could not be loaded.');
+    }
   }
 }

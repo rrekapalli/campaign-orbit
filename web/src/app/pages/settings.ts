@@ -7,6 +7,7 @@ import { SessionService } from '../core/session';
   imports: [FormsModule],
   template: `
     <h2>Company</h2>
+    @if (error()) { <p class="page-error">{{ error() }}</p> }
     @if (company()) {
       <p>{{ company().name }} · {{ company().currencyCode }} · {{ company().timeZone }}</p>
     }
@@ -32,20 +33,29 @@ export class SettingsComponent implements OnInit {
   readonly session = inject(SessionService);
   readonly company = signal<any>(null);
   readonly message = signal('');
+  readonly error = signal('');
   name = '';
   email = '';
   role = 'CONTRIBUTOR';
 
   async ngOnInit(): Promise<void> {
-    const response = await this.session.api('/api/v1/company');
-    this.company.set(await response.json());
+    try {
+      this.company.set(await this.session.read('/api/v1/company'));
+    } catch (err) {
+      this.error.set(err instanceof Error ? err.message : 'Company settings could not be loaded.');
+    }
   }
 
   async invite(): Promise<void> {
-    const response = await this.session.api('/api/v1/users', {
-      method: 'POST',
-      body: JSON.stringify({ name: this.name, email: this.email, role: this.role }),
-    });
-    this.message.set(response.ok ? 'Invited ' + this.email : 'Could not invite that person.');
+    this.message.set('');
+    try {
+      await this.session.read('/api/v1/users', {
+        method: 'POST',
+        body: JSON.stringify({ name: this.name, email: this.email, role: this.role }),
+      });
+      this.message.set('Invited ' + this.email);
+    } catch (err) {
+      this.message.set(err instanceof Error ? err.message : 'Could not invite that person.');
+    }
   }
 }
