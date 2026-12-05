@@ -100,12 +100,15 @@ public class ApiController {
     Map<String, Object> me() {
         Actor actor = Actors.current();
         AppUser user = users.findById(actor.id()).orElseThrow(ApiException::notFound);
-        Map<String, Object> body = new java.util.HashMap<>(sessions.me(user));
-        Company company = directory.company();
-        body.put("companyName", company.getName());
-        body.put("timeZone", company.getTimeZone());
-        body.put("currency", company.getCurrencyCode());
-        return body;
+        return account(user);
+    }
+
+    @PostMapping("/api/v1/auth/signup")
+    Map<String, Object> signup(@org.springframework.web.bind.annotation.RequestHeader(value = "Authorization", required = false) String header) {
+        if (header == null || !header.startsWith("Bearer ")) {
+            throw ApiException.unauthenticated();
+        }
+        return account(sessions.signup(header.substring(7).trim()));
     }
 
     @PostMapping("/api/v1/auth/change-password")
@@ -359,6 +362,15 @@ public class ApiController {
         };
         var result = auditEvents.findAll(spec, PageRequest.of(page, Math.min(size, 100), Sort.by(Sort.Direction.DESC, "at")));
         return new PageResponse<>(result.getContent(), page, size, result.getTotalElements());
+    }
+
+    private Map<String, Object> account(AppUser user) {
+        Map<String, Object> body = new java.util.HashMap<>(sessions.me(user));
+        Company company = directory.company();
+        body.put("companyName", company.getName());
+        body.put("timeZone", company.getTimeZone());
+        body.put("currency", company.getCurrencyCode());
+        return body;
     }
 
     private static String str(Map<String, Object> body, String key) {

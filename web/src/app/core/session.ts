@@ -41,7 +41,7 @@ export class SessionService {
     }
   }
 
-  async startProvider(provider: 'google' | 'microsoft'): Promise<void> {
+  async startProvider(provider: 'google' | 'microsoft', intent: 'signin' | 'signup' = 'signin'): Promise<void> {
     const clientId = provider === 'google' ? orbitEnv.googleClientId : orbitEnv.microsoftClientId;
     if (!clientId) {
       throw new Error(provider === 'google' ? 'Gmail sign-in is not configured.' : 'Outlook sign-in is not configured.');
@@ -52,6 +52,7 @@ export class SessionService {
     sessionStorage.setItem('co_verifier', verifier);
     sessionStorage.setItem('co_state', state);
     sessionStorage.setItem('co_provider', provider);
+    sessionStorage.setItem('co_intent', intent);
     const redirect = `${location.origin}/auth/callback`;
     const auth = provider === 'google'
       ? 'https://accounts.google.com/o/oauth2/v2/auth'
@@ -105,16 +106,38 @@ export class SessionService {
       }),
     });
     if (!sessionResponse.ok) {
-      throw new Error('This email is not invited, or the identity service refused the sign-in.');
+      throw new Error('The identity service refused the sign-in.');
     }
     const session = await sessionResponse.json();
     this.token = session.access_token;
     sessionStorage.setItem('co_token', this.token);
     sessionStorage.setItem('co_refresh', session.refresh_token);
+    const signingUp = sessionStorage.getItem('co_intent') === 'signup';
+    sessionStorage.removeItem('co_intent');
     this.loaded = false;
-    if (!(await this.ensureUser())) {
-      throw new Error('Sign-in could not be confirmed.');
+    if (signingUp) {
+      const created = await this.send('/api/v1/auth/signup', { method: 'POST' });
+      const createdBody = await created.json().catch(() => null);
+      if (!created.ok || !createdBody?.id) {
+        this.clear();
+        throw new Error(createdBody?.message || 'Sign-up could not be completed.');
+      }
+      this.user.set(createdBody);
+      this.loaded = true;
+      return;
     }
+    const me = await this.send('/api/v1/auth/me');
+    if (!me.ok) {
+      this.clear();
+      throw new Error('No account for this email. Sign up first.');
+    }
+    const body = await me.json();
+    if (!body?.id) {
+      this.clear();
+      throw new Error('No account for this email. Sign up first.');
+    }
+    this.user.set(body);
+    this.loaded = true;
   }
 
   async ensureUser(): Promise<boolean> {
@@ -176,7 +199,7 @@ export class SessionService {
 
   private refreshInFlight: Promise<boolean> | null = null;
 
-  private send(path: string, init: RequestInit): Promise<Response> {
+  private send(path: string, init: RequestInit = {}): Promise<Response> {
     const headers = new Headers(init.headers);
     if (this.token) {
       headers.set('Authorization', `Bearer ${this.token}`);

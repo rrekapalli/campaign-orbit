@@ -1,5 +1,0 @@
-{
-  "/api": { "target": "https://campaign-orbit.tailce422e.ts.net", "secure": true, "changeOrigin": true },
-  "/t": { "target": "https://campaign-orbit.tailce422e.ts.net", "secure": true, "changeOrigin": true },
-  "/p": { "target": "https://campaign-orbit.tailce422e.ts.net", "secure": true, "changeOrigin": true }
-}

@@ -38,7 +38,7 @@ public class SecurityConfig {
                 }))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/reset-password").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/reset-password", "/api/v1/auth/signup").permitAll()
                         .requestMatchers("/api/v1/public/**").permitAll()
                         .requestMatchers("/t/**", "/p/**").permitAll()
                         .requestMatchers("/api/**").authenticated()

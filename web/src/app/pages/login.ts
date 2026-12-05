@@ -26,22 +26,32 @@ import { SessionService } from '../core/session';
             </span>
             <strong>Campaign Orbit</strong>
           </div>
-          <h2>Welcome back</h2>
-          <p class="subtitle">Sign in with Gmail or Outlook. An invited email is the only account this desk accepts.</p>
+          <div class="mode" role="tablist">
+            <button type="button" role="tab" [class.on]="!signUp()" [attr.aria-selected]="!signUp()" (click)="signUp.set(false)">Sign in</button>
+            <button type="button" role="tab" [class.on]="signUp()" [attr.aria-selected]="signUp()" (click)="signUp.set(true)">Sign up</button>
+          </div>
+          <h2>{{ signUp() ? 'Create your workspace' : 'Welcome back' }}</h2>
+          <p class="subtitle">{{ signUp() ? 'Sign up with Gmail or Outlook. Your account is created on this first visit. There is no Campaign Orbit password.' : 'Sign in with Gmail or Outlook.' }}</p>
           @if (error()) {
             <p class="error" role="alert">{{ error() }}</p>
           }
           <button type="button" class="provider google" (click)="provider('google')" [disabled]="busy()">
             <svg viewBox="0 0 18 18" aria-hidden="true"><path fill="#4285F4" d="M17.6 9.2c0-.6-.1-1.2-.2-1.8H9v3.4h4.8a4.1 4.1 0 0 1-1.8 2.7v2.2h2.9c1.7-1.6 2.7-3.9 2.7-6.5z"/><path fill="#34A853" d="M9 18c2.4 0 4.5-.8 6-2.2l-2.9-2.2c-.8.6-1.9.9-3.1.9-2.4 0-4.4-1.6-5.1-3.8H.9v2.3A9 9 0 0 0 9 18z"/><path fill="#FBBC05" d="M3.9 10.7A5.4 5.4 0 0 1 3.6 9c0-.6.1-1.2.3-1.7V5H.9a9 9 0 0 0 0 8l3-2.3z"/><path fill="#EA4335" d="M9 3.6c1.3 0 2.5.5 3.4 1.3L15 2.3A9 9 0 0 0 .9 5l3 2.3C4.6 5.2 6.6 3.6 9 3.6z"/></svg>
-            Continue with Gmail
+            {{ signUp() ? 'Sign up with Gmail' : 'Continue with Gmail' }}
           </button>
           <button type="button" class="provider microsoft" (click)="provider('microsoft')" [disabled]="busy()">
             <svg viewBox="0 0 21 21" aria-hidden="true"><rect x="1" y="1" width="9" height="9" fill="#f25022"/><rect x="11" y="1" width="9" height="9" fill="#7fba00"/><rect x="1" y="11" width="9" height="9" fill="#00a4ef"/><rect x="11" y="11" width="9" height="9" fill="#ffb900"/></svg>
-            Continue with Outlook
+            {{ signUp() ? 'Sign up with Outlook' : 'Continue with Outlook' }}
           </button>
           <p class="legal">Personal Microsoft accounts only. Work and school accounts are refused.</p>
-          <button type="button" class="recovery-toggle" (click)="recovery.set(!recovery())">Administrator recovery</button>
-          @if (recovery()) {
+          <p class="switch">
+            {{ signUp() ? 'Already have an account?' : "Don't have an account?" }}
+            <button type="button" (click)="signUp.set(!signUp())">{{ signUp() ? 'Sign in' : 'Sign up' }}</button>
+          </p>
+          @if (!signUp()) {
+            <button type="button" class="recovery-toggle" (click)="recovery.set(!recovery())">Administrator recovery</button>
+          }
+          @if (!signUp() && recovery()) {
             <form (ngSubmit)="passwordLogin()">
               <label>Work email<input name="email" [(ngModel)]="email" type="email" autocomplete="username" required /></label>
               <label>Password<input name="password" [(ngModel)]="password" type="password" autocomplete="current-password" required /></label>
@@ -70,6 +80,11 @@ import { SessionService } from '../core/session';
     .microsoft { background: #142033; color: #fff; border-color: #142033; }
     .microsoft svg { background: #fff; border-radius: 2px; }
     .legal { text-align: center; font-size: 0.75rem; }
+    .mode { display: grid; grid-template-columns: 1fr 1fr; gap: 0.25rem; padding: 0.2rem; background: #eef2f6; border-radius: 10px; }
+    .mode button { background: transparent; color: #526072; border: 0; min-height: 40px; }
+    .mode button.on { background: #fff; color: #1f4b99; }
+    .switch { text-align: center; color: #526072; font-size: 0.85rem; }
+    .switch button { width: auto; display: inline; background: transparent; color: #1f4b99; border: 0; font-weight: 700; padding: 0.2rem 0.35rem; }
     .recovery-toggle { width: auto; margin: 0.4rem auto 0; display: block; background: transparent; color: #1f4b99; border: 0; font-size: 0.8rem; }
     form { margin-top: 0.8rem; }
     label { display: block; margin: 0.55rem 0; font-size: 0.85rem; color: #526072; }
@@ -92,6 +107,7 @@ export class LoginComponent {
   readonly error = signal('');
   readonly busy = signal(false);
   readonly recovery = signal(false);
+  readonly signUp = signal(false);
   email = '';
   password = '';
 
@@ -99,7 +115,7 @@ export class LoginComponent {
     this.error.set('');
     this.busy.set(true);
     try {
-      await this.session.startProvider(kind);
+      await this.session.startProvider(kind, this.signUp() ? 'signup' : 'signin');
     } catch (err) {
       this.busy.set(false);
       this.error.set(err instanceof Error ? err.message : 'Sign-in failed.');

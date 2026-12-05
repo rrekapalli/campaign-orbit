@@ -88,7 +88,7 @@ public class SessionService {
             return null;
         }
         if (raw.chars().filter(ch -> ch == '.').count() == 2) {
-            return appsAuth(raw);
+            return actorFor(identity(raw));
         }
         AccessToken row = tokens.findByTokenHash(sha(raw)).orElse(null);
         if (row == null) {
@@ -182,10 +182,45 @@ public class SessionService {
         return Map.of("token", raw, "expiresAt", expires.toString(), "user", me(user));
     }
 
-    private Actor appsAuth(String jwt) {
+    @Transactional
+    public AppUser signup(String jwt) {
+        IdentityProfile profile = identity(jwt);
+        if (profile == null) {
+            throw ApiException.unauthenticated();
+        }
+        AppUser existing = users.findByEmailIgnoreCase(profile.email()).orElse(null);
+        if (existing != null) {
+            if (!existing.isActive()) {
+                throw ApiException.forbidden("This account is disabled.");
+            }
+            return existing;
+        }
+        AppUser user = new AppUser();
+        user.setEmail(profile.email());
+        user.setName(profile.name().isBlank() ? profile.email() : profile.name());
+        user.setRole(Role.ADMIN);
+        user.setStatus("ACTIVE");
+        user.setMustChangePassword(false);
+        users.save(user);
+        audit.record(user.getId(), "USER_CREATED", "USER", user.getId(), Map.of("role", "ADMIN", "source", "signup"));
+        return user;
+    }
+
+    private Actor actorFor(IdentityProfile profile) {
+        if (profile == null) {
+            return null;
+        }
+        AppUser user = users.findByEmailIgnoreCase(profile.email()).orElse(null);
+        if (user == null || !user.isActive()) {
+            return null;
+        }
+        return toActor(user);
+    }
+
+    private IdentityProfile identity(String jwt) {
         Cached cached = cache.get(jwt);
         if (cached != null && cached.until.isAfter(Instant.now())) {
-            return cached.actor;
+            return new IdentityProfile(cached.actor().email(), cached.actor().name());
         }
         try {
             HttpRequest request = HttpRequest.newBuilder(URI.create(authBase + "/v1/me"))
@@ -202,17 +237,22 @@ public class SessionService {
                 return null;
             }
             String email = normalize(body.path("email").asText(""));
-            AppUser user = users.findByEmailIgnoreCase(email).orElse(null);
-            if (user == null || !user.isActive()) {
+            if (email.isBlank()) {
                 return null;
             }
-            Actor actor = toActor(user);
-            cache.put(jwt, new Cached(actor, Instant.now().plusSeconds(60)));
-            return actor;
+            String name = body.path("display_name").asText("").trim();
+            IdentityProfile profile = new IdentityProfile(email, name);
+            AppUser user = users.findByEmailIgnoreCase(email).orElse(null);
+            if (user != null && user.isActive()) {
+                cache.put(jwt, new Cached(toActor(user), Instant.now().plusSeconds(60)));
+            }
+            return profile;
         } catch (Exception ex) {
             return null;
         }
     }
+
+    private record IdentityProfile(String email, String name) {}
 
     private static Actor toActor(AppUser user) {
         return new Actor(user.getId(), user.getEmail(), user.getName(), user.getRole(), user.isMustChangePassword());
