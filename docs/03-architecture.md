@@ -104,7 +104,7 @@ Public tracking stays inside this process. A visit insert is a single row write 
 
 ## Authentication
 
-Everyday sign-in is Gmail or Outlook through apps-auth. The browser stores the apps-auth refresh token in `sessionStorage` and sends the access token as `Authorization: Bearer`. Campaign Orbit checks that token by calling `AUTH_BASE/v1/me` and requiring `app` to be `campaignorbit`, then loads the invited user by email.
+Everyday sign-in is Gmail or Outlook through Campaign Orbit's own identity service on the same host, at `/v1`. It does not call the Recfile identity host. The browser stores the apps-auth refresh token in `sessionStorage` and sends the access token as `Authorization: Bearer`. Campaign Orbit checks that token by calling `AUTH_BASE/v1/me` and requiring `app` to be `campaignorbit`, then loads the invited user by email.
 
 The seeded admin can also sign in with email and password. That returns an opaque bearer stored hashed in `access_token`. Invited users do not get a password.
 

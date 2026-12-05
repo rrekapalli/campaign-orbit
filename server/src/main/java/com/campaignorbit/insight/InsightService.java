@@ -10,6 +10,7 @@ import java.sql.Date;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -33,19 +34,20 @@ public class InsightService {
                     "note", "Source is the link captured on the lead.",
                     "mine", mine(actor.id(), start, end));
         }
-        return Map.of(
-                "from", start,
-                "to", end,
-                "scope", "company",
-                "note", "Source is the link captured on the lead.",
-                "campaignsByStatus", jdbc.queryForList("select status, count(*) as count from campaign group by status"),
-                "budget", money("select coalesce(sum(budget_amount),0) from campaign where starts_on < ? and ends_on >= ?", Date.valueOf(end), Date.valueOf(start)),
-                "spend", money("select coalesce(sum(amount),0) from expense where spent_on >= ? and spent_on < ?", Date.valueOf(start), Date.valueOf(end)),
-                "leads", count("select count(*) from lead where created_at >= ? and created_at < ?", ts(start), ts(end)),
-                "won", count("select count(*) from lead where status = 'WON' and won_on >= ? and won_on < ?", Date.valueOf(start), Date.valueOf(end)),
-                "wonAmount", money("select coalesce(sum(won_amount),0) from lead where status = 'WON' and won_on >= ? and won_on < ?", Date.valueOf(start), Date.valueOf(end)),
-                "byCampaign", byCampaign(start, end, campaignId),
-                "byPerson", byPerson(start, end));
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("from", start);
+        body.put("to", end);
+        body.put("scope", "company");
+        body.put("note", "Source is the link captured on the lead.");
+        body.put("campaignsByStatus", jdbc.queryForList("select status, count(*) as count from campaign group by status"));
+        body.put("budget", money("select coalesce(sum(budget_amount),0) from campaign where starts_on < ? and ends_on >= ?", Date.valueOf(end), Date.valueOf(start)));
+        body.put("spend", money("select coalesce(sum(amount),0) from expense where spent_on >= ? and spent_on < ?", Date.valueOf(start), Date.valueOf(end)));
+        body.put("leads", count("select count(*) from lead where created_at >= ? and created_at < ?", ts(start), ts(end)));
+        body.put("won", count("select count(*) from lead where status = 'WON' and won_on >= ? and won_on < ?", Date.valueOf(start), Date.valueOf(end)));
+        body.put("wonAmount", money("select coalesce(sum(won_amount),0) from lead where status = 'WON' and won_on >= ? and won_on < ?", Date.valueOf(start), Date.valueOf(end)));
+        body.put("byCampaign", byCampaign(start, end, campaignId));
+        body.put("byPerson", byPerson(start, end));
+        return body;
     }
 
     private Map<String, Object> mine(UUID userId, LocalDate start, LocalDate end) {

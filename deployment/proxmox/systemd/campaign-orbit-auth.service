@@ -1,0 +1,20 @@
+[Unit]
+Description=Campaign Orbit identity
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=raja
+Group=raja
+WorkingDirectory=/opt/campaign-orbit
+EnvironmentFile=/opt/campaign-orbit/auth.env
+ExecStart=/opt/campaign-orbit/start-auth.sh
+Restart=on-failure
+RestartSec=5
+SuccessExitStatus=143
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

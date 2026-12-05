@@ -27,6 +27,7 @@ ideate_load_config() {
     set -a
     while IFS= read -r line || [[ -n "$line" ]]; do
       [[ "$line" =~ ^[[:space:]]*# ]] && continue
+      line="${line%$'\r'}"
       [[ -z "${line// }" ]] && continue
       [[ "$line" != *=* ]] && continue
       eval "export $line" 2>/dev/null || true
@@ -88,6 +89,7 @@ ideate_init_proxmox() {
   if [[ "$USE_REMOTE_PROXMOX" == true ]]; then
     PROXMOX_HOST="${PROXMOX_HOST:-192.168.29.231}"
     PROXMOX_USER="${PROXMOX_USER:-root}"
+    ACCEPT_DEFAULTS="${ACCEPT_DEFAULTS:-true}"
     if [[ "$ACCEPT_DEFAULTS" == false ]]; then
       ideate_prompt_with_default "Proxmox Host" "$PROXMOX_HOST" PROXMOX_HOST
       ideate_prompt_with_default "Proxmox User" "$PROXMOX_USER" PROXMOX_USER

@@ -168,7 +168,7 @@ public class ApiController {
     }
 
     @PostMapping("/api/v1/users/{id}/revoke-sessions")
-    void revoke(@PathVariable UUID id) {
+    void revokeSessions(@PathVariable UUID id) {
         if (!Actors.current().isAdmin()) throw ApiException.forbidden("Only an administrator can do that.");
         sessions.revokeUser(id);
     }

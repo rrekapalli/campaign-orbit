@@ -33,21 +33,27 @@ pg_guest() {
   ideate_host_exec "qm guest exec ${PG_VMID} -- bash -lc $(printf '%q' "$cmd")"
 }
 
-log_info "Checking database ${DB_NAME} on pg18 (VM ${PG_VMID})"
-exists="$(pg_guest "sudo -u postgres psql -tAc \"SELECT 1 FROM pg_database WHERE datname = '${DB_NAME}'\"")" || {
-  log_error "qm guest exec failed on VM ${PG_VMID}"
-  exit 1
+ensure_one() {
+  local name="$1"
+  log_info "Checking database ${name} on pg18 (VM ${PG_VMID})"
+  local exists
+  exists="$(pg_guest "sudo -u postgres psql -tAc \"SELECT 1 FROM pg_database WHERE datname = '${name}'\"")" || {
+    log_error "qm guest exec failed on VM ${PG_VMID}"
+    exit 1
+  }
+  if printf '%s' "$exists" | grep -Eq '"out-data"[[:space:]]*:[[:space:]]*"(MQ|MQo|MQow|1)'; then
+    log_success "Database ${name} already exists"
+    return 0
+  fi
+  log_info "Creating database \"${name}\""
+  local created
+  created="$(pg_guest "sudo -u postgres psql -v ON_ERROR_STOP=1 -c \"CREATE DATABASE \\\"${name}\\\"\"")"
+  printf '%s\n' "$created"
+  if ! printf '%s' "$created" | grep -Eq '"exitcode"[[:space:]]*:[[:space:]]*0'; then
+    log_error "CREATE DATABASE ${name} failed"
+    exit 1
+  fi
+  log_success "Database ${name} is ready on pg18"
 }
-if printf '%s' "$exists" | grep -Eq '"out-data"[[:space:]]*:[[:space:]]*"(MQ|MQo|MQow|1)'; then
-  log_success "Database ${DB_NAME} already exists"
-  exit 0
-fi
 
-log_info "Creating database \"${DB_NAME}\""
-created="$(pg_guest "sudo -u postgres psql -v ON_ERROR_STOP=1 -c \"CREATE DATABASE \\\"${DB_NAME}\\\"\"")"
-printf '%s\n' "$created"
-if ! printf '%s' "$created" | grep -Eq '"exitcode"[[:space:]]*:[[:space:]]*0'; then
-  log_error "CREATE DATABASE failed"
-  exit 1
-fi
-log_success "Database ${DB_NAME} is ready on pg18"
+ensure_one "$DB_NAME"

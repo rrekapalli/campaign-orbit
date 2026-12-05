@@ -50,7 +50,7 @@ DB_USERNAME=${DB_USERNAME:-postgres}
 DB_PASSWORD=${DB_PASSWORD}
 SERVER_PORT=${APP_PORT}
 PUBLIC_BASE_URL=${PUBLIC_BASE_URL:-https://${DOMAIN}}
-AUTH_BASE=${AUTH_BASE:-https://recfile-apps-auth.azurewebsites.net}
+AUTH_BASE=http://127.0.0.1:8081
 ADMIN_EMAIL=${ADMIN_EMAIL:-}
 ADMIN_PASSWORD=${ADMIN_PASSWORD:-}
 ADMIN_NAME=${ADMIN_NAME:-Admin}
@@ -82,17 +82,60 @@ sed -i 's/\r$//' "$UNIT_TEMP"
 ideate_push_file "$VMID" "$UNIT_TEMP" "/etc/systemd/system/campaign-orbit.service"
 rm -f "$UNIT_TEMP"
 
+AUTH_JAR="${DEPLOYMENT_DIR}/artifacts/apps-auth-api.jar"
+[[ -f "$AUTH_JAR" ]] || { log_error "Missing $AUTH_JAR"; exit 1; }
+[[ -n "${AUTH_SIGNING_SECRET:-}" ]] || { log_error "AUTH_SIGNING_SECRET must be set in .env"; exit 1; }
+ideate_push_file "$VMID" "$AUTH_JAR" "${APP_DIR}/apps-auth-api.jar"
+AUTH_ENV="$(mktemp)"
+python3 - "$AUTH_ENV" <<PY
+import json, os, pathlib, sys
+google = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
+microsoft = os.environ.get("MICROSOFT_CLIENT_ID", "").strip()
+apps = [{
+    "slug": "campaignorbit",
+    "googleClientIds": [google] if google else [],
+    "microsoftClientIds": [microsoft] if microsoft else [],
+}]
+text = f"""PORT=8081
+DATABASE_URL=jdbc:postgresql://{os.environ['DB_HOST']}:{os.environ['DB_PORT']}/{os.environ['DB_NAME']}
+DATABASE_USER={os.environ['DB_USERNAME']}
+DATABASE_PASSWORD={os.environ['DB_PASSWORD']}
+AUTH_ISSUER={os.environ.get('PUBLIC_BASE_URL', 'https://campaign-orbit.tailce422e.ts.net')}
+AUTH_SIGNING_SECRET={os.environ['AUTH_SIGNING_SECRET']}
+AUTH_APPS={json.dumps(apps, separators=(',', ':'))}
+"""
+pathlib.Path(sys.argv[1]).write_text(text, newline='\n')
+PY
+ideate_push_file "$VMID" "$AUTH_ENV" "${APP_DIR}/auth.env"
+rm -f "$AUTH_ENV"
+AUTH_START="$(mktemp)"
+cat > "$AUTH_START" <<EOF
+#!/bin/bash
+set -euo pipefail
+cd ${APP_DIR}
+exec java -jar ${APP_DIR}/apps-auth-api.jar
+EOF
+sed -i 's/\r$//' "$AUTH_START"
+ideate_push_file "$VMID" "$AUTH_START" "${APP_DIR}/start-auth.sh"
+rm -f "$AUTH_START"
+AUTH_UNIT="$(mktemp)"
+sed -e "s|User=raja|User=${CONTAINER_USER:-raja}|" -e "s|Group=raja|Group=${CONTAINER_USER:-raja}|" \
+  "${SCRIPT_DIR}/systemd/campaign-orbit-auth.service" > "$AUTH_UNIT"
+sed -i 's/\r$//' "$AUTH_UNIT"
+ideate_push_file "$VMID" "$AUTH_UNIT" "/etc/systemd/system/campaign-orbit-auth.service"
+rm -f "$AUTH_UNIT"
+
 NGINX_SRC="$(mktemp)"
 sed -e "s|{{DOMAIN}}|${DOMAIN}|g" -e "s|{{PORT}}|${APP_PORT}|g" "${SCRIPT_DIR}/nginx-api.template" > "$NGINX_SRC"
 ideate_push_file "$VMID" "$NGINX_SRC" "/etc/nginx/sites-available/campaign-orbit"
 rm -f "$NGINX_SRC"
 proxmox_exec_in_container "$VMID" "ln -sfn /etc/nginx/sites-available/campaign-orbit /etc/nginx/sites-enabled/campaign-orbit && rm -f /etc/nginx/sites-enabled/default && nginx -t && systemctl enable nginx && systemctl restart nginx"
 
-proxmox_exec_in_container "$VMID" "chown -R ${CONTAINER_USER:-raja}:${CONTAINER_USER:-raja} ${APP_DIR} && chmod 600 ${APP_DIR}/.env && chmod 755 ${APP_DIR}/start.sh"
+proxmox_exec_in_container "$VMID" "chown -R ${CONTAINER_USER:-raja}:${CONTAINER_USER:-raja} ${APP_DIR} && chmod 600 ${APP_DIR}/.env ${APP_DIR}/auth.env && chmod 755 ${APP_DIR}/start.sh ${APP_DIR}/start-auth.sh"
 ideate_deploy_final_tailscale "$SCRIPT_DIR" --required "$VMID" "$CONTAINER_NAME"
 ideate_restore_magicdns "$VMID"
-proxmox_exec_in_container "$VMID" "systemctl daemon-reload && systemctl enable campaign-orbit && systemctl restart campaign-orbit"
-if ! ideate_wait_for_health "http://${DOMAIN}/health" 6 3 soft; then
+proxmox_exec_in_container "$VMID" "systemctl daemon-reload && systemctl enable campaign-orbit campaign-orbit-auth && systemctl restart campaign-orbit-auth campaign-orbit"
+if ! ideate_wait_for_health "http://${DOMAIN}/health" 20 3 soft; then
   proxmox_exec_in_container "$VMID" "curl -sf http://127.0.0.1/health" || {
     log_error "API did not become healthy"
     exit 1

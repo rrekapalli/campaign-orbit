@@ -20,6 +20,8 @@ Copy `.env.example` to `.env` in the repo root. `.env` is gitignored.
 
 Required values: `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD`, `PROXMOX_HOST`, `PROXMOX_USER`, `PROXMOX_PASSWORD`, `CONTAINER_USER`, `CONTAINER_PASSWORD`, `TS_AUTHKEY`, `TAILSCALE_API_KEY`, `TAILNET_DNS`, `PUBLIC_BASE_URL`, `MOBILE_PUBLIC_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME`, `COMPANY_TIME_ZONE`, `COMPANY_CURRENCY`, `AUTH_BASE`, `GOOGLE_CLIENT_ID`, `MICROSOFT_CLIENT_ID`.
 
+`AUTH_BASE` is this install's own identity service, `https://campaign-orbit.tailce422e.ts.net`. It is not the Recfile host. The identity process listens on port 8081 on the API container, uses the same `campaign-orbit` database, and is published at `/v1` on that same host. `AUTH_SIGNING_SECRET` is at least 32 characters and stays in `.env`.
+
 `GOOGLE_CLIENT_ID` and `MICROSOFT_CLIENT_ID` are public PKCE client ids. No client secret is stored. The API container receives `/opt/campaign-orbit/.env` mode 600 and systemd `EnvironmentFile`.
 
 ## Sign-in clients
