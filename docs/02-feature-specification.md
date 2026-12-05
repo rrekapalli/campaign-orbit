@@ -25,7 +25,7 @@ There is exactly one company row. The product does not switch tenants.
 
 ### Users
 
-An Admin invites a user with name, email, role, optional team, and optional territory label (a city or region name). The user sets a password from a one-time link, or the Admin sets a temporary password that must be changed on first sign-in.
+An Admin invites a user with name, email, role, optional team, and optional territory label (a city or region name). The user signs in with Gmail or Outlook for that email. The seeded admin keeps a password for recovery.
 
 Email is unique. A user is Active or Disabled. Disabled users cannot sign in. Existing records they own stay in place.
 
@@ -49,7 +49,7 @@ A team has a name and a list of users. A user is on at most one team. Teams exis
 
 Deleting is rare. Campaigns, leads, and users are disabled, cancelled, or archived. An Admin may hard-delete a lead that was entered by mistake and contains personal data; that deletion is audited.
 
-The Angular and Flutter apps hide actions the role cannot perform. The API rejects them anyway.
+The desk and field apps hide actions the role cannot perform. The API rejects them anyway.
 
 ## 3. Channels
 
@@ -270,15 +270,15 @@ The log is append-only. Admin and Viewer can read it. It is a table with filters
 
 ## 13. Sign-in
 
-**Purpose.** One login for the web app and the phone app.
+**Purpose.** One login for the desk app and the field app.
 
-A user signs in with email and password. Passwords are hashed with a strong adaptive hash (bcrypt or argon2). The API issues a bearer token. Details of storage are in the architecture document.
+Everyday sign-in is **Continue with Gmail** or **Continue with Outlook**. The browser finishes PKCE on its own origin, then posts the identity token to apps-auth (`AUTH_BASE`, slug `campaignorbit`). Campaign Orbit does not verify Google or Microsoft tokens itself. It accepts the apps-auth access token when the token's app is `campaignorbit` and the email is already an invited user.
 
-Failed attempts are slowed after a handful of misses from the same account. A Disabled user receives the same generic error as a bad password.
+Outlook is personal Microsoft accounts only. The authority is `https://login.microsoftonline.com/consumers`. Work and school accounts are refused.
 
-Sign-out revokes the current token. An Admin can revoke all tokens for a user.
+The seeded admin from `.env` can also sign in with email and password. That path is recovery. Invited users do not get a password. A Disabled user receives the same generic error as a bad password.
 
-Password reset uses a single-use token that expires within an hour. The first version can deliver that link by an Admin copying it, if outbound email is not configured. The screen should make that obvious.
+Sign-out drops the browser session. An Admin can disable a user, which stops the next request.
 
 ## Acceptance for the whole app
 
@@ -286,7 +286,7 @@ The version is complete when all of the following are true:
 
 1. An Admin creates two users, a Manager and a Contributor.
 2. The Manager creates a campaign with a budget and an offer, assigns the Contributor, and activates it.
-3. The Contributor opens their link and their QR code from the phone app.
+3. The Contributor opens their link and their QR code from the field app.
 4. A visitor submits the public form. A visit and a lead exist, both tied to that Contributor.
 5. The Manager marks the lead won with an amount. The dashboard shows that amount on the campaign and on the Contributor.
 6. The Contributor cannot read a lead owned by someone else, and the API returns an authorisation error if they try.

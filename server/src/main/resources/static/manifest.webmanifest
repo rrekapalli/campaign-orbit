@@ -1,0 +1,9 @@
+{
+  "name": "Campaign Orbit",
+  "short_name": "Orbit",
+  "display": "standalone",
+  "start_url": "/",
+  "background_color": "#f4f6f8",
+  "theme_color": "#1f4b99",
+  "icons": []
+}

@@ -79,6 +79,10 @@
         },
         "serve": {
           "builder": "@angular/build:dev-server",
+          "options": {
+            "proxyConfig": "proxy.conf.json",
+            "port": 4200
+          },
           "configurations": {
             "production": {
               "buildTarget": "campaign-orbit:build:production"
@@ -164,6 +168,10 @@
         },
         "serve": {
           "builder": "@angular/build:dev-server",
+          "options": {
+            "proxyConfig": "proxy.conf.json",
+            "port": 4202
+          },
           "configurations": {
             "production": {
               "buildTarget": "campaign-orbit-mobile:build:production"

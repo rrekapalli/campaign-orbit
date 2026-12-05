@@ -1,6 +1,6 @@
 # Architecture
 
-One deployable service for the API and the web app, plus a Flutter client that calls the same API.
+One deployable service for the API and the desk app, plus a second Angular PWA for the field that calls the same API.
 
 ## Stack
 
@@ -12,13 +12,13 @@ One deployable service for the API and the web app, plus a Flutter client that c
 | Security | Spring Security, bearer tokens |
 | Persistence | Spring Data JPA, PostgreSQL, Flyway |
 | Money and time | `BigDecimal` for amounts. Timestamps in UTC (`timestamptz`). Display in the company time zone. |
-| Web and tablet | Angular 22 or later, built as a PWA |
-| Phone and tablet | Flutter, current stable, Android and iOS |
+| Web and tablet | Angular 22 desk PWA, embedded in the jar |
+| Phone and tablet | Angular field PWA, its own static host |
 | Packaging | The Angular build is copied into the Spring Boot jar and served as static files |
 
 Java 25 is the runtime we compile for. Spring Boot 4 also runs on older LTS releases; this project still sets the compiler release to 25 so the service matches the chosen baseline.
 
-Angular is the app for desk and tablet browsers, including "Add to Home Screen". Flutter is the app for phones and for tablets that want an installed store build. Both are clients. Campaign editing lives in Angular so we do not build two admin interfaces.
+The desk PWA is for admins, managers, viewers, and contributors at a desk. The field PWA is for contributors on a phone or a tablet browser. Campaign editing stays in the desk app.
 
 ## Repository layout
 
@@ -26,8 +26,8 @@ Angular is the app for desk and tablet browsers, including "Add to Home Screen".
 campaign-orbit/
 ├── server/                 Spring Boot service
 │   └── src/main/resources/static/    Angular build output, produced by the build
-├── web/                    Angular workspace
-├── mobile/                 Flutter project
+├── web/                    Angular workspace: campaign-orbit and campaign-orbit-mobile
+├── deployment/             Proxmox and artifact scripts
 └── docs/
 ```
 
@@ -81,41 +81,41 @@ The Angular app is installable:
 
 Tablets use the same build. Layout breakpoints are part of the web app, described in the clients document. A tablet does not get a second Angular project.
 
-## Flutter
+## Field PWA
 
-The phone project is a separate binary because a store app and a camera-friendly QR screen are a better field tool than a browser tab. It supports phone width and tablet width in one codebase:
+The field app is a second Angular project in the same workspace, deployed as static files on its own host. nginx on that host proxies `/api`, `/t`, and `/p` to the API host.
 
-- Phone: bottom navigation, one column.
-- Tablet: navigation rail and a list-detail layout where a screen has a list.
+- Phone: top bar, bottom navigation (Today, Share, Lead, Results), one column.
+- Width from 800px: navigation rail, with Share and Lead side by side.
 
-It talks only to `/api`. It does not embed business rules that the server also owns. If the network is missing, it shows the last opened screen's error state and asks the user to retry. Secure storage holds the token.
+It talks only to `/api`. If the network is missing, the screen shows the error and asks the user to retry. The access token stays in `sessionStorage`.
 
 ## Request flow
 
 ```text
-Angular PWA  ─┐
-              ├─ HTTPS ─►  Spring Boot  ─►  PostgreSQL
-Flutter app  ─┘              │
-                             ├─ static files (the PWA)
-                             └─ /t/{token}  visit + redirect
+Desk PWA    ─┐
+             ├─ HTTPS ─►  nginx ─►  Spring Boot  ─►  PostgreSQL
+Field PWA   ─┘              │
+                            ├─ static files (the desk PWA, inside the jar)
+                            └─ /t/{token}  visit + redirect
 ```
 
 Public tracking stays inside this process. A visit insert is a single row write and must stay quick. Dashboard totals are SQL queries against the operational tables. A second database, a queue, or a warehouse is not part of this version. If a dashboard query gets slow, the first fix is an index or a summary table in the same database.
 
 ## Authentication
 
-Both clients use the same login endpoint. It returns a bearer token. The token is an opaque random value stored hashed on the server, with a user id and an expiry, not a self-contained JWT. Opaque tokens can be revoked by deleting the row, which an Admin needs when someone leaves.
+Everyday sign-in is Gmail or Outlook through apps-auth. The browser stores the apps-auth refresh token in `sessionStorage` and sends the access token as `Authorization: Bearer`. Campaign Orbit checks that token by calling `AUTH_BASE/v1/me` and requiring `app` to be `campaignorbit`, then loads the invited user by email.
+
+The seeded admin can also sign in with email and password. That returns an opaque bearer stored hashed in `access_token`. Invited users do not get a password.
 
 | Client | Where the token lives |
 | --- | --- |
-| Angular | In memory, and in `sessionStorage` so a refresh inside the tab survives. Not `localStorage`. |
-| Flutter | Platform secure storage. |
+| Desk PWA | `sessionStorage` on the desk origin. |
+| Field PWA | `sessionStorage` on the field origin. |
 
-The browser sends `Authorization: Bearer`. Cookies are not the session, so the API does not need CSRF tokens. CORS in production is same-origin for Angular. Flutter is a native app and is allowed by not relying on browser CORS. A development origin for `ng serve` is permitted only in the dev profile.
+CORS allows the desk origin, the field origin, and the local `ng serve` ports. Access for the password token lasts 12 hours of inactivity, sliding while the token is used, and stops at 7 days even if active.
 
-Access lasts 12 hours of inactivity, sliding while the token is used, and stops at 7 days even if active. After that the user signs in again.
-
-Passwords use bcrypt or argon2. Password-reset tokens are random, stored hashed, and single-use.
+Passwords, when present, use bcrypt.
 
 ## Authorisation
 

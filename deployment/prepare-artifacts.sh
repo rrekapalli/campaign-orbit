@@ -9,6 +9,17 @@ ART="${ROOT}/deployment/artifacts"
 mkdir -p "$ART" "${ROOT}/server/src/main/resources/static"
 cd "${ROOT}/web"
 npm ci
+LIB_NM="${ROOT}/../rrchlabs-ui-libs/node_modules"
+APP_NM="${ROOT}/web/node_modules"
+mkdir -p "${LIB_NM}/@katoid"
+for name in @angular rxjs tslib d3 d3-array d3-axis d3-ease d3-format d3-hierarchy d3-interpolate d3-scale d3-selection d3-shape d3-transition d3-sankey; do
+  if [[ -e "${APP_NM}/${name}" && ! -e "${LIB_NM}/${name}" ]]; then
+    ln -s "${APP_NM}/${name}" "${LIB_NM}/${name}"
+  fi
+done
+if [[ -e "${APP_NM}/@katoid/angular-grid-layout" && ! -e "${LIB_NM}/@katoid/angular-grid-layout" ]]; then
+  ln -s "${APP_NM}/@katoid/angular-grid-layout" "${LIB_NM}/@katoid/angular-grid-layout"
+fi
 npx ng build campaign-orbit --configuration production
 npx ng build campaign-orbit-mobile --configuration production
 DESK="$(find dist -type d -path '*/campaign-orbit/browser' | head -1)"

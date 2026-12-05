@@ -1,11 +1,11 @@
 # Delivery plan
 
-Build in slices that can be clicked through. Each slice ends with the service and at least one client doing something a person can see. Do not start the dashboard before leads exist, and do not start Flutter before the API for links and leads exists.
+Build in slices that can be clicked through. Each slice ends with the service and at least one client doing something a person can see. Do not start the dashboard before leads exist, and do not start the field PWA before the API for links and leads exists.
 
 ## Slice 1 — Sign in and the shell
 
 - Spring Boot service on Java 25, PostgreSQL, Flyway, health check.
-- Company row, users, passwords, opaque tokens, role checks.
+- Company row, invited users, apps-auth sessions, a recovery password for the seeded admin, role checks.
 - Angular shell served from the jar in the production build, with the PWA manifest in place.
 - Sign-in, sign-out, and a home page that only shows the user's name and role.
 
@@ -39,13 +39,13 @@ Done when two assignees produce two tokens, a form submission creates a lead on 
 
 Done when the acceptance list in the feature specification passes in the browser.
 
-## Slice 5 — Flutter
+## Slice 5 — Field PWA
 
 - Sign in, Today, Share, Lead, Results.
-- Phone layout and tablet list-detail layout.
-- Points at the same API.
+- Phone layout and a wider layout with Share and Lead side by side.
+- Points at the same API. Deployed as its own static host.
 
-Done when the phone checks in the client document pass on a phone-sized emulator and a tablet-sized emulator.
+Done when the field checks in the client document pass on a phone-sized window and a window at least 800px wide.
 
 ## Slice 6 — Hardening
 
@@ -59,7 +59,7 @@ Done when the phone checks in the client document pass on a phone-sized emulator
 In rough order, each one is a small follow-on rather than a new platform:
 
 1. Outbound email for password reset and for assignment notices.
-2. Push notifications on Flutter.
+2. Push notifications on the field PWA.
 3. Offline queue for a lead captured with no signal, synced when the phone returns.
 4. Inbound webhook so a shop can post a won amount with an external reference.
 5. A second won-amount adjustment row, if refunds become common.

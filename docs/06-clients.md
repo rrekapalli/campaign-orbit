@@ -1,20 +1,20 @@
 # Clients
 
-Two clients, one API.
+Two Angular PWAs, one API.
 
-| | Angular PWA | Flutter |
+| | Desk PWA | Field PWA |
 | --- | --- | --- |
-| Who it is for | Admins, managers, viewers, and contributors at a desk or on a tablet browser | Contributors in the field, on a phone or a tablet |
-| Install | Browser "Add to Home Screen" or install prompt | Android and iOS store builds, plus a tablet layout in the same app |
-| Campaign editing | Yes | No. The phone app consumes assignments; it does not design campaigns |
-| Lead capture | Yes | Yes, this is the primary screen |
+| Who it is for | Admins, managers, viewers, and contributors at a desk or on a tablet browser | Contributors in the field, on a phone or a tablet browser |
+| Install | Browser "Add to Home Screen" | Browser "Add to Home Screen" on its own host |
+| Campaign editing | Yes | No. The field app consumes assignments; it does not design campaigns |
+| Lead capture | Yes | Yes, this is a primary screen |
 | Share link and QR | Yes | Yes |
 
-A manager with a tablet uses the PWA. Shipping campaign administration in Flutter as well would double the first version for little gain. The Flutter tablet layout exists so a rep can sit with a prospect, show the QR code on one pane, and enter the lead on the other.
+A manager with a tablet uses the desk PWA. The field tablet layout puts Share and Lead side by side so a rep can show the link and enter the lead together.
 
-## Angular
+## Desk
 
-Angular 22 or later. Standalone components. The app is a PWA, as described in the architecture document.
+Angular 22. Standalone components. The production build is copied into the Spring Boot jar.
 
 ### Navigation
 
@@ -24,7 +24,7 @@ Campaigns
 Leads
 Notifications
 Settings          Admin: company, users, teams, channels
-                  Others: profile and password only
+                  Others: profile
 ```
 
 Viewers see Home, Campaigns, and Leads without create buttons. Contributors see Home (their numbers), their campaigns, and their leads.
@@ -33,66 +33,55 @@ Audit is a page under Settings, visible to Admin and Viewer.
 
 ### Layout
 
-- Width under 800px: top bar and a single column. Tables become stacked rows.
-- 800px and up: side navigation, tables, and a campaign page with summary cards beside the activity list.
-
-This is the tablet experience for the web app. Test at a 768px-wide portrait tablet and at a desktop width.
+- Width under 800px: top bar and a single column.
+- 800px and up: side navigation and tables.
 
 ### Screens
 
 | Screen | Behaviour |
 | --- | --- |
-| Sign in | Email and password. If `mustChangePassword` is set, the next screen is change password and nothing else is reachable. |
-| Home | Dashboard for the role. Date range defaults to this month. |
-| Campaign list | Filters and a clear status. Create opens a form, not a wizard. |
-| Campaign form | The fields in the feature spec, one page. |
+| Sign in | Continue with Gmail, Continue with Outlook, and a password form for the seeded admin. |
+| Home | Dashboard for the role. Tiles and a campaign chart. |
+| Campaign list | Status and budget in a data grid. Create opens a form, not a wizard. |
 | Campaign detail | Status action, offer, budget against expenses, activities, people and their links, expense list. |
-| Link dialog | Copy link, show QR, print. |
-| Lead list | Search, status filter, duplicate hint on the row when the API says so. Export. |
-| Lead form | Create and edit. Won reveals amount, date, and external reference. |
+| Lead list | Search and status. Export. |
+| Lead form | Create and edit. Won reveals the amount. |
 | Settings | Only the sections the role can use. |
 
-Empty states say what to do next ("Create a campaign", "Assign someone to issue links"). Errors from the API show the `message` field.
+Lists use `@rrchlabs/mt-data-grid`. Home charts use `@rrchlabs/d3-dashboards` tiles and `vis-d3-chart`. The workspace compiles those packages from the sibling `rrchlabs-ui-libs` checkout.
 
-The public lead form is server-rendered and is not an Angular route. That keeps printed QR codes working when the service worker is cold or JavaScript is blocked.
+Empty states say what to do next. Errors from the API show the `message` field.
 
-## Flutter
+The public lead form is server-rendered and is not an Angular route.
 
-One project, Android and iOS, Material 3. Phone and tablet are layouts, not flavors.
+## Field
+
+Same Angular workspace, project `campaign-orbit-mobile`. Deployed as its own static site. nginx proxies `/api`, `/t`, and `/p` to the API host.
 
 ### Phone
 
 Bottom navigation:
 
-1. **Today** — assigned campaigns that are Active, with due activities.
-2. **Share** — pick an assigned campaign, large QR code, share sheet for the link.
-3. **Lead** — short form: name, phone, email, note, campaign. Campaign defaults to the one last shared.
-4. **Results** — the contributor dashboard block: visits, leads, won amount.
+1. **Today** — assigned campaigns that are Active.
+2. **Share** — assigned active campaigns and the personal link.
+3. **Lead** — name, phone, email, note, campaign.
+4. **Results** — visits, leads, won amount.
 
-A lead list sits behind Results so the rep can update status. They can set Contacted, Qualified, Won, or Lost on their own leads. Won asks for the amount.
+### Wider layout
 
-### Tablet
+From 800px, a navigation rail. Today, Share, and Lead are on one screen: assignments on top, the link and the lead form side by side. Results stays its own screen.
 
-Navigation rail with the same four destinations. Share and Lead can sit side by side: QR on the left, form on the right, for a counter or a store.
+## Sign-in on both apps
 
-### Behaviour
+1. The PWA finishes PKCE on its own origin and receives an ID token.
+2. It posts that token to `{AUTH_BASE}/v1/session` with `"app": "campaignorbit"`.
+3. It stores the refresh token in `sessionStorage` and sends the access token to Campaign Orbit as `Authorization: Bearer`.
 
-- The server URL is configured in the build, with a hidden field on the sign-in screen for a self-hosted install so one binary can point at the company's host.
-- Token in secure storage. Launch with a saved token calls `/auth/me` and goes straight to Today.
-- Share uses the platform share sheet. QR is requested from `GET /links/{id}/qr` and cached for the session.
-- No campaign create, no expenses, no user admin, no audit.
+Redirect path is `/auth/callback` on the desk host, the field host, `http://localhost:4200`, and `http://localhost:4202`.
 
-## Shared UX rules
+## Checks
 
-- Show money with the company currency code, using the company time zone for dates.
-- Status labels use the words from the feature spec, not the enum names.
-- After a successful save, return to the list or detail that was open, with the new record visible.
-- Do not block the public form behind an account. Prospects never sign in.
-
-## What to verify when the UI is built
-
-- Angular: sign in as each role and confirm the nav matches the permission table. Reload a deep link such as `/campaigns/{id}` and get the app shell, then the record. Install the PWA and open it from the home screen.
-- Angular on a narrow tablet width: campaign detail is usable without horizontal scrolling of the whole page.
-- Flutter phone: share a link, submit a lead, see it under Results.
-- Flutter tablet: Share and Lead are visible together.
-- Pausing a campaign in Angular makes the Flutter share screen show that the link is paused, after a refresh.
+- Desk: create a campaign, assign a person, activate, open the public form from the link.
+- Field phone width: share a link, submit a lead, see it under Results.
+- Field wide layout: Share and Lead are visible together.
+- Pausing a campaign in the desk app makes the field share screen show that the link is paused, after a refresh.

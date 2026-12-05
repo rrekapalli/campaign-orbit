@@ -4,7 +4,7 @@ Base path: `/api/v1`
 
 The public redirect and the public form are outside that prefix so they stay short enough to print.
 
-Both the Angular app and the Flutter app use this API. Responses are JSON. Times are ISO-8601 in UTC. Amounts are decimal strings, for example `"5000.00"`, so a client cannot lose precision by treating them as binary floats.
+Both the desk PWA and the field PWA use this API. Responses are JSON. Times are ISO-8601 in UTC. Amounts are decimal strings, for example `"5000.00"`, so a client cannot lose precision by treating them as binary floats.
 
 ## Conventions
 
@@ -31,8 +31,8 @@ Unknown ids return `NOT_FOUND` even when the real reason is "not your record", s
 
 | Method | Path | Who | Effect |
 | --- | --- | --- | --- |
-| POST | `/api/v1/auth/login` | public | Body `{ "email", "password" }`. Returns `{ "token", "expiresAt", "user" }`. |
-| POST | `/api/v1/auth/logout` | signed in | Revokes the current token. |
+| POST | `/api/v1/auth/login` | public | Recovery for the seeded admin. Body `{ "email", "password" }`. Returns `{ "token", "expiresAt", "user" }`. |
+| POST | `/api/v1/auth/logout` | signed in | Revokes the current opaque token. Gmail and Outlook sessions end in the browser. |
 | GET | `/api/v1/auth/me` | signed in | Current user, role, team, company display settings. |
 | POST | `/api/v1/auth/change-password` | signed in | Replaces the password and revokes other tokens. |
 

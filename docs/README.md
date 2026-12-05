@@ -8,11 +8,12 @@ The original write-up, [CampaignOrbit_Product_Description_and_Feature_Spec.md](C
 | --- | --- |
 | [01-product-brief.md](01-product-brief.md) | Who it is for, what changed after review, and what ships |
 | [02-feature-specification.md](02-feature-specification.md) | Behaviour of each feature |
-| [03-architecture.md](03-architecture.md) | Java 25, Spring Boot 4, embedded Angular PWA, Flutter |
+| [03-architecture.md](03-architecture.md) | Java 25, Spring Boot 4, desk PWA in the jar, field PWA |
 | [04-domain-model.md](04-domain-model.md) | Records the app stores |
-| [05-api.md](05-api.md) | HTTP API shared by the web and mobile apps |
-| [06-clients.md](06-clients.md) | Angular PWA and Flutter screens |
+| [05-api.md](05-api.md) | HTTP API shared by the desk and field apps |
+| [06-clients.md](06-clients.md) | Desk and field PWA screens |
 | [07-delivery-plan.md](07-delivery-plan.md) | Build order and the definition of done |
+| [08-deployment.md](08-deployment.md) | Proxmox, Tailscale, Postgres, and sign-in clients |
 
 ## Product in one paragraph
 
